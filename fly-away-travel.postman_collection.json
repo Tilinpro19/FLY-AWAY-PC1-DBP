@@ -1,0 +1,303 @@
+{
+  "info": {
+    "name": "Fly Away Travel - UTEC PC1",
+    "description": "Colección oficial para validar la API antes de correr el tester .jar. Ejecutar en orden (Runner) o uno por uno. El JWT se extrae automáticamente del login.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "flightId", "value": "", "type": "string" },
+    { "key": "userId", "value": "", "type": "string" },
+    { "key": "bookingId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. Cleanup (reset DB)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/cleanup", "host": ["{{baseUrl}}"], "path": ["cleanup"] }
+      }
+    },
+    {
+      "name": "1. Register user",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Response has id', () => pm.expect(json.id).to.exist);",
+              "pm.collectionVariables.set('userId', json.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@utec.edu.pe\",\n  \"password\": \"Secret12\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/users/register", "host": ["{{baseUrl}}"], "path": ["users", "register"] }
+      }
+    },
+    {
+      "name": "2. Login (auto-saves token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Response has token', () => pm.expect(json.token).to.be.a('string').and.not.empty);",
+              "pm.collectionVariables.set('token', json.token);",
+              "console.log('Token saved:', json.token.substring(0, 20) + '...');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@utec.edu.pe\",\n  \"password\": \"Secret12\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+      }
+    },
+    {
+      "name": "3. Create flight (auto-saves flightId)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Response has id', () => pm.expect(json.id).to.exist);",
+              "pm.collectionVariables.set('flightId', json.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"flightNumber\": \"LA2040\",\n  \"airline\": \"LATAM\",\n  \"origin\": \"LIM\",\n  \"destination\": \"CUZ\",\n  \"departureTime\": \"2027-01-15T08:00:00\",\n  \"arrivalTime\":   \"2027-01-15T09:30:00\",\n  \"totalSeats\": 120\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/flights/create", "host": ["{{baseUrl}}"], "path": ["flights", "create"] }
+      }
+    },
+    {
+      "name": "3b. Create flight - INVALID (negative test)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 400 (validation rejects bad flightNumber)', () => pm.response.to.have.status(400));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"flightNumber\": \"toolong123\",\n  \"airline\": \"LATAM\",\n  \"origin\": \"LIM\",\n  \"destination\": \"CUZ\",\n  \"departureTime\": \"2027-01-15T10:00:00\",\n  \"arrivalTime\":   \"2027-01-15T09:00:00\",\n  \"totalSeats\": -5\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/flights/create", "host": ["{{baseUrl}}"], "path": ["flights", "create"] }
+      }
+    },
+    {
+      "name": "4. Search by partial flight # and airline",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns array with at least 1 flight', () => {",
+              "  const arr = pm.response.json();",
+              "  pm.expect(arr).to.be.an('array');",
+              "  pm.expect(arr.length).to.be.at.least(1);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/flights/search?flightNumber=LA&airline=LATAM",
+          "host": ["{{baseUrl}}"],
+          "path": ["flights", "search"],
+          "query": [
+            { "key": "flightNumber", "value": "LA" },
+            { "key": "airline", "value": "LATAM" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Search by date range (Nice #8 ISO8601)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Array with flights in range', () => {",
+              "  const arr = pm.response.json();",
+              "  pm.expect(arr).to.be.an('array').that.is.not.empty;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/flights/search/dates?from=2027-01-01T00:00:00&to=2027-12-31T23:59:59",
+          "host": ["{{baseUrl}}"],
+          "path": ["flights", "search", "dates"],
+          "query": [
+            { "key": "from", "value": "2027-01-01T00:00:00" },
+            { "key": "to", "value": "2027-12-31T23:59:59" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "6. Get flight by id",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Same id as created', () => pm.expect(json.id.toString()).to.eql(pm.collectionVariables.get('flightId').toString()));",
+              "pm.test('Has availableSeats', () => pm.expect(json.availableSeats).to.be.a('number'));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/flights/{{flightId}}", "host": ["{{baseUrl}}"], "path": ["flights", "{{flightId}}"] }
+      }
+    },
+    {
+      "name": "7. Book flight (Nice #9 + #10 + #11)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Has booking id', () => pm.expect(json.id).to.exist);",
+              "pm.collectionVariables.set('bookingId', json.id);",
+              "console.log('Check ./bookings/flight_booking_email_' + json.id + '.txt');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"flightId\": {{flightId}}\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/flights/book", "host": ["{{baseUrl}}"], "path": ["flights", "book"] }
+      }
+    },
+    {
+      "name": "7b. Book same flight again (must conflict - Nice #10)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 409 (schedule conflict)', () => pm.response.to.have.status(409));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"flightId\": {{flightId}}\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/flights/book", "host": ["{{baseUrl}}"], "path": ["flights", "book"] }
+      }
+    },
+    {
+      "name": "8. Final cleanup",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/cleanup", "host": ["{{baseUrl}}"], "path": ["cleanup"] }
+      }
+    }
+  ]
+}

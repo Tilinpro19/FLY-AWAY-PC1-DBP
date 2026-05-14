@@ -1,0 +1,62 @@
+
+@host = http://localhost:8080
+@token =
+
+### 0. Cleanup (always first — tester does the same)
+DELETE {{host}}/cleanup
+
+### 1. Register user
+POST {{host}}/users/register
+Content-Type: application/json
+
+{
+  "email": "admin@utec.edu.pe",
+  "password": "Secret12"
+}
+
+### 2. Login → copy "token" into @token above
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@utec.edu.pe",
+  "password": "Secret12"
+}
+
+### 3. Create flight (requires JWT)
+POST {{host}}/flights/create
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "flightNumber": "LA2040",
+  "airline": "LATAM",
+  "origin": "LIM",
+  "destination": "CUZ",
+  "departureTime": "2027-01-15T08:00:00",
+  "arrivalTime":   "2027-01-15T09:30:00",
+  "totalSeats": 120
+}
+
+### 4. Search by partial number + airline
+GET {{host}}/flights/search?flightNumber=LA&airline=LATAM
+
+### 5. Search by date range (Nice #8 — ISO8601)
+GET {{host}}/flights/search/dates?from=2027-01-01T00:00:00&to=2027-12-31T23:59:59
+
+### 6. Get flight by id
+GET {{host}}/flights/1
+
+### 7. Book flight (Nice #9 + #10 + #11)
+POST {{host}}/flights/book
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "flightId": 1
+}
+
+### 8. Verify file written → check ./bookings/flight_booking_email_1.txt
+
+### 9. Cleanup again (tester pattern)
+DELETE {{host}}/cleanup

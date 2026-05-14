@@ -1,0 +1,9 @@
+target/
+.idea/
+.vscode/
+*.iml
+*.class
+.DS_Store
+bookings/
+*.log
+HELP.md
